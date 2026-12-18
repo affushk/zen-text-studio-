@@ -31,13 +31,13 @@ async function loadImage(file){
  const id=++request,url=URL.createObjectURL(file);
  try{const next=new Image();next.src=url;await next.decode();if(id!==request)return;
  if(next.naturalWidth*next.naturalHeight>48000000)throw Error("Image too large — crop or resize before opening.");
- image=next;endCrop();angle=0;zoom=1;region=null;$("resetCrop").hidden=true;$("drop").hidden=true;$("picture").hidden=false;$("replace").hidden=false;$("filename").textContent=file.name;resetResult();paint();status("Ready. Crop optional hai.");controls();
+ image=next;endCrop();angle=0;zoom=1;region=null;$("resetCrop").hidden=true;$("drop").hidden=true;$("picture").hidden=false;$("replace").hidden=false;$("filename").textContent=file.name;resetResult();paint();status("Ready. Crop optional hai.");$("language").onchange();controls();
  }catch(e){if(id===request)status(e.message.includes("large")?e.message:"Image open nahi hui. Doosri file try kijiye.",true)}finally{URL.revokeObjectURL(url)}
 }
 $("file").onchange=e=>{loadImage(e.target.files[0]);e.target.value=""};
 for(const id of ["choose","replace","newImage"])$(id).onclick=()=>$("file").click();
 const drop=$("drop");drop.ondragover=e=>{e.preventDefault();drop.classList.add("drag")};drop.ondragleave=()=>drop.classList.remove("drag");drop.ondrop=e=>{e.preventDefault();drop.classList.remove("drag");loadImage(e.dataTransfer.files[0])};
-$("sample").onclick=()=>{const c=document.createElement("canvas");c.width=840;c.height=490;const p=c.getContext("2d");p.fillStyle="#f7f1da";p.fillRect(0,0,840,490);p.strokeStyle="#527a66";p.lineWidth=5;p.strokeRect(30,30,780,430);p.fillStyle="#244237";p.textAlign="center";p.font="700 24px sans-serif";p.fillText("ZEN STUDIO   •   SAMPLE POST",420,100);p.font="700 54px Georgia";p.fillText("Make room",420,225);p.fillText("for good ideas.",420,300);p.fillRect(369,352,102,3);p.font="24px sans-serif";p.fillText("Save what inspires you.",420,408);$("language").value="eng";c.toBlob(b=>loadImage(new File([b],"ZEN sample post.png",{type:"image/png"})))};
+$("sample").onclick=()=>{const c=document.createElement("canvas");c.width=840;c.height=490;const p=c.getContext("2d");p.fillStyle="#f7f1da";p.fillRect(0,0,840,490);p.strokeStyle="#527a66";p.lineWidth=5;p.strokeRect(30,30,780,430);p.fillStyle="#244237";p.textAlign="center";p.font="700 24px sans-serif";p.fillText("ZEN STUDIO   •   SAMPLE POST",420,100);p.font="700 54px Georgia";p.fillText("Make room",420,225);p.fillText("for good ideas.",420,300);p.fillRect(369,352,102,3);p.font="24px sans-serif";p.fillText("Save what inspires you.",420,408);c.toBlob(b=>loadImage(new File([b],"ZEN sample post.png",{type:"image/png"})))};
 function drawSelection(){const d=draft??region,e=$("selection");e.hidden=!d;if(!d)return;for(const [key,v] of Object.entries({left:d.x,top:d.y,width:d.w,height:d.h}))e.style[key]=(100*v)+"%";e.style.boxShadow=draft?"":"none";if(draft)for(const input of nodes("[data-key]"))input.value=Math.round(100*draft[input.dataset.key])}
 function cropMessage(t=""){const e=$("cropHint");e.textContent=t;e.hidden=!t}
 function endCrop(){cropMessage();draft=null;origin=null;$("cropPanel").hidden=true;$("stage").classList.remove("cropping");$("crop").setAttribute("aria-pressed","false");drawSelection();controls()}
@@ -50,11 +50,30 @@ $("resetCrop").onclick=()=>{region=null;endCrop();$("resetCrop").hidden=true;sta
 $("rotate").onclick=()=>{region=null;endCrop();angle=(angle+90)%360;paint();$("resetCrop").hidden=true;status("Image rotated. Extract text dobara chala sakte hain.")};
 $("minus").onclick=()=>{zoom=minmax(zoom-.25,1,3);reflow()};$("plus").onclick=()=>{zoom=minmax(zoom+.25,1,3);reflow()};
 for(const input of nodes("[data-key]"))input.onchange=()=>{if(!draft)return;const k=input.dataset.key,n=Number(input.value)/100;if(!Number.isFinite(n))return;const limit={x:1-draft.w,y:1-draft.h,w:1-draft.x,h:1-draft.y};draft[k]=minmax(n,k==="w"||k==="h"?.01:0,limit[k]);drawSelection()};
-const stage=$("stage");
-function point(e){const s=stage.getBoundingClientRect();return {x:minmax((e.clientX-s.left)/s.width,0,1),y:minmax((e.clientY-s.top)/s.height,0,1)}}
-stage.onpointerdown=e=>{if(!draft||!e.isPrimary||e.button!==0)return;origin=point(e);stage.setPointerCapture(e.pointerId)};
-stage.onpointermove=e=>{if(!origin||!e.isPrimary)return;const p=point(e),w=Math.abs(p.x-origin.x),h=Math.abs(p.y-origin.y);if(w>.007&&h>.007){draft={x:Math.min(p.x,origin.x),y:Math.min(p.y,origin.y),w,h};drawSelection()}};
-stage.onpointerup=stage.onpointercancel=()=>{origin=null};
+const stage=$("stage");let motion=null,frame=0;
+function point(e){const s=motion?.bounds??stage.getBoundingClientRect();return {x:minmax((e.clientX-s.left)/s.width,0,1),y:minmax((e.clientY-s.top)/s.height,0,1)}}
+function fromMotion(e){
+ if(!motion||motion.id!==e.pointerId||!draft)return;
+ const p=point(e),m=motion,b=m.initial,dx=p.x-m.point.x,dy=p.y-m.point.y;
+ if(m.type==="move")draft={...b,x:minmax(b.x+dx,0,1-b.w),y:minmax(b.y+dy,0,1-b.h)};
+ else if(m.type==="draw"){
+  const w=Math.abs(dx),h=Math.abs(dy);if(w>.007&&h>.007)draft={x:Math.min(p.x,m.point.x),y:Math.min(p.y,m.point.y),w,h};
+ }else{
+  const east=m.type.includes("e"),south=m.type.includes("s"),left=east?b.x:minmax(b.x+dx,0,b.x+b.w-.035),top=south?b.y:minmax(b.y+dy,0,b.y+b.h-.035);
+  const right=east?minmax(b.x+b.w+dx,b.x+.035,1):b.x+b.w,bottom=south?minmax(b.y+b.h+dy,b.y+.035,1):b.y+b.h;
+  draft={x:left,y:top,w:right-left,h:bottom-top};
+ }
+ if(!frame)frame=requestAnimationFrame(()=>{frame=0;drawSelection()});
+}
+stage.onpointerdown=e=>{
+ if(!draft||!e.isPrimary||e.button!==0)return;
+ const p=point(e),b=draft, corner=e.target.dataset.corner,inside=p.x>=b.x&&p.x<=b.x+b.w&&p.y>=b.y&&p.y<=b.y+b.h;
+ motion={id:e.pointerId,bounds:stage.getBoundingClientRect(),point:p,initial:{...b},type:corner||(inside?"move":"draw")};
+ stage.setPointerCapture(e.pointerId);
+};
+stage.onpointermove=fromMotion;
+stage.onpointerup=e=>{fromMotion(e);motion=null};
+stage.onpointercancel=stage.onlostpointercapture=()=>{motion=null};
 const engineUrl="https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.min.js";
 function engine(){if(window.Tesseract)return Promise.resolve(window.Tesseract);if(!lib)lib=new Promise((ok,bad)=>{const s=document.createElement("script");s.src=engineUrl;s.integrity="sha384-r1ru3tcf6FhnCFR4B7pIFG+BhFF9LlFtz/P1y4pblWn3AGs9y3lBx5SKLNf4+rED";s.crossOrigin="anonymous";s.onload=()=>window.Tesseract?ok(window.Tesseract):bad(Error("OCR script unavailable"));s.onerror=()=>{s.remove();bad(Error("OCR script unavailable"))};document.head.append(s)}).catch(e=>{lib=null;throw e});return lib}
 function count(){const s=$("output").value.trim();$("count").textContent=(s?s.split(/\s+/u).length:0)+" words";for(const id of ["copy","download","join"])$(id).disabled=!s}
@@ -100,20 +119,49 @@ $("insertBlessing").onclick=()=>{
  e.setRangeText(before+"ﷺ"+after,i,j,"end");e.dispatchEvent(new Event("input",{bubbles:true}));e.focus({preventScroll:true});
  status("ﷺ added at the cursor.");
 };
+function autoWriting(text){
+ const definitions=[
+  [/\p{Script=Latin}/gu,"eng","English / Roman"],
+  [/\p{Script=Devanagari}/gu,"hin+mar+eng","Hindi / Marathi + English"],
+  [/\p{Script=Gujarati}/gu,"guj+eng","Gujarati + English"],
+  [/\p{Script=Arabic}/gu,/[پچژگٹڈڑںےھہ]/u.test(text)?"urd+ara+eng":"ara+urd+eng","Arabic / Urdu + English"],
+  [/\p{Script=Bengali}/gu,"ben+eng","Bengali + English"],
+  [/\p{Script=Gurmukhi}/gu,"pan+eng","Punjabi + English"]
+ ];
+ const ranks=definitions.map(([rx,code,label])=>({n:(text.match(rx)||[]).length,code,label})).sort((a,b)=>b.n-a.n);
+ const best=ranks[0], second=ranks[1];
+ if(best.code==="eng"&&second.n>=5&&second.n>=best.n*.39)return {...second,uncertain:true};
+ if(best.n<4)return {code:"eng",label:"English fallback",uncertain:true};
+ return {...best,uncertain:best.n<8||(second.n>best.n*.72&&second.code!=="eng")};
+}
+$("language").onchange=()=>{$("languageHint").textContent=$("language").value==="auto"?"Auto Detect checks the writing in each new image.":"Manual language selected."};
 function timed(p,t){return new Promise((ok,bad)=>{const i=setTimeout(()=>bad(Error("timeout")),t);Promise.resolve(p).then(x=>{clearTimeout(i);ok(x)},e=>{clearTimeout(i);bad(e)})})}
 $("extract").onclick=async()=>{
  if(!image||active||draft)return;
- const job={worker:null};active=job;const lang=$("language").value, forcedLine=$("lineMode").checked;
+ const job={worker:null};active=job;const chosen=$("language").value, forcedLine=$("lineMode").checked, auto=chosen==="auto";
+ let lang=chosen;$("languageHint").textContent=auto?"Auto Detect: checking the writing in this image…":"Manual language selected.";
  controls();$("progress").removeAttribute("value");status("OCR engine aur language files load ho rahi hain…");
  try{
  const ocr=await timed(engine(),25000);if(active!==job)return;
- const make=ocr.createWorker(lang.split("+"),1,{workerPath:"https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/worker.min.js",corePath:"https://cdn.jsdelivr.net/npm/tesseract.js-core@6.0.0",logger:m=>{if(active!==job)return;if(m.status==="recognizing text"){$("progress").value=m.progress||0;status("Text padh rahe hain… "+Math.round((m.progress||0)*100)+"%")}else if(m.status==="loading language traineddata")status("Language files load ho rahi hain…")},errorHandler:()=>{}});
+ const make=ocr.createWorker(auto?["eng","hin","guj","ara","ben","pan","urd","mar"]:lang.split("+"),1,{workerPath:"https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/worker.min.js",corePath:"https://cdn.jsdelivr.net/npm/tesseract.js-core@6.0.0",logger:m=>{if(active!==job)return;if(m.status==="recognizing text"){$("progress").value=m.progress||0;status("Text padh rahe hain… "+Math.round((m.progress||0)*100)+"%")}else if(m.status==="loading language traineddata")status("Language files load ho rahi hain…")},errorHandler:()=>{}});
  let abandon=false;make.then(w=>{if(abandon||active!==job)w.terminate()},()=>{});
- try{job.worker=await timed(make,85000)}catch(e){abandon=true;throw e}
+ try{job.worker=await timed(make,auto?115000:85000)}catch(e){abandon=true;throw e}
  if(active!==job){job.worker.terminate();return}
  await job.worker.setParameters({tessedit_pageseg_mode:forcedLine?"6":"3",preserve_interword_spaces:"0"});
  const c=outputCanvas();
- const {data}=await timed(job.worker.recognize(c,{}, {blocks:true,text:true}),90000);if(active!==job)return;
+ let {data}=await timed(job.worker.recognize(c,{}, {blocks:true,text:true}),90000);if(active!==job)return;
+ if(auto){
+   const choice=autoWriting(data.text);
+   lang=choice.code;let refined=false;status("Auto Detect: "+choice.label+" se text saaf kar rahe hain…");
+   try{
+    await timed(job.worker.reinitialize(lang.split("+"),1),30000);
+    if(active!==job)return;await job.worker.setParameters({tessedit_pageseg_mode:forcedLine?"6":"3",preserve_interword_spaces:"0"});
+    const clean=(await timed(job.worker.recognize(c,{}, {blocks:true,text:true}),65000)).data;
+    if(clean.text.trim()){data=clean;refined=true;}
+   }catch(e){if(active===job)console.warn("Second OCR pass unavailable:",e.message)}
+   if(active!==job)return;
+   $("languageHint").textContent=refined?("Auto: "+choice.label+(choice.uncertain?" · unsure, manual language try kar sakte hain.":" · change in dropdown if needed.")):"Auto: first pass only · manual language try kar sakte hain.";
+ }
  const output=$("output"),rows=reviewTools.lines(data.blocks),attempt=autoBlessing.apply(c,data.text.replace(/\f/g,"").trim(),rows,lang),value=attempt.text;output.value=value;output.dir=["urd","ara"].includes(lang)?"rtl":"auto";previousJoin=null;$("undo").hidden=true;
  const compare=$("comparison");compare.width=c.width;compare.height=c.height;compare.getContext("2d").drawImage(c,0,0);$("editorPanel").hidden=false;$("copydock").hidden=!value;document.body.classList.toggle("has-result",Boolean(value));resultView("text");count();reviewSource=c;reviewLines=rows;verified.clear();refreshReview();
  status(attempt.count?"ﷺ detected in the image. Please compare before sharing.":value?(data.confidence>=75?"Text ready. Copy se pehle spelling aur numbers check kar lijiye.":"Text ready, lekin image se kuch words galat aaye ho sakte hain. Compare kijiye."):"Text nahi mila. Crop ya language badal ke try kijiye.",!value);
