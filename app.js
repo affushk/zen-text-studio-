@@ -25,6 +25,16 @@ function outputCanvas(){const iw=image.naturalWidth,ih=image.naturalHeight,side=
  const {x,y,w:rw,h:rh}=region??{x:0,y:0,w:1,h:1};const s=Math.min(2,Math.max(1,880/(w*rw)),2500/Math.max(w*rw,h*rh));
  const c=document.createElement("canvas");c.width=Math.max(1,Math.round(w*rw*s));c.height=Math.max(1,Math.round(h*rh*s));const ctx=c.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,c.width,c.height);ctx.scale(s,s);ctx.translate(w*(.5-x),h*(.5-y));ctx.rotate(angle*Math.PI/180);ctx.drawImage(image,-iw/2,-ih/2);return c;
 }
+function directLineText(data,rows,height){
+ if(rows.length<2)return {text:data.text,rows};
+ const ranked=rows.map(l=>{
+  const y=l.bbox?(l.bbox.y0+l.bbox.y1)/2/height:0,letters=(String(l.text??"").match(/[\p{L}\p{N}]/gu)||[]).length;
+  return {l,letters,d:Math.abs(y-.56)};
+ }).filter(e=>e.letters);
+ if(!ranked.length)return {text:data.text,rows};
+ ranked.sort((a,b)=>(a.d-Math.min(.22,a.letters*.014))-(b.d-Math.min(.22,b.letters*.014)));
+ const best=ranked[0].l;return {text:best.text,rows:[best]};
+}
 function resultView(which){$("textView").hidden=which==="image";$("imageView").hidden=which!=="image";for(const [id,on] of [["textTab",which==="text"],["imageTab",which==="image"]]){$(id).classList.toggle("is-active",on);$(id).setAttribute("aria-pressed",on)}}
 $("textTab").onclick=()=>resultView("text");$("imageTab").onclick=()=>resultView("image");
 const updateProgress=(n)=>{const p=$("progress"),v=Math.max(Number(p.value)||0,n);p.value=v;$("percent").textContent=Math.round(v*100)+"%"};
@@ -82,7 +92,7 @@ function fromMotion(e){
   if(screenY<=Math.max(8,screenX*.14)){
    const left=Math.max(0,Math.min(p.x,m.point.x)-5/m.bounds.width),right=Math.min(1,Math.max(p.x,m.point.x)+5/m.bounds.width);
    const y=(p.y+m.point.y)/2,band=Math.min(.38,60/m.bounds.height),top=minmax(y-band*.56,0,1-band);
-   draft={x:left,y:top,w:right-left,h:band};
+   draft={x:left,y:top,w:right-left,h:band,singleLine:true};
   }else if(screenY>=8){draft={x:Math.min(p.x,m.point.x),y:Math.min(p.y,m.point.y),w,h}}
   else return;
   m.changed=true;
@@ -195,7 +205,7 @@ $("language").onchange=()=>{$("languageHint").textContent=$("language").value===
 function timed(p,t){return new Promise((ok,bad)=>{const i=setTimeout(()=>bad(Error("timeout")),t);Promise.resolve(p).then(x=>{clearTimeout(i);ok(x)},e=>{clearTimeout(i);bad(e)})})}
 async function startReading(){
  if(!image||active)return;
- const job={worker:null};active=job;const chosen=$("language").value, forcedLine=Boolean(region), auto=chosen==="auto";
+ const job={worker:null};active=job;const chosen=$("language").value, forcedLine=Boolean(region), mode=forcedLine?"6":"3", auto=chosen==="auto";
  let lang=chosen,phase=1;$("languageHint").textContent=auto?"Auto Detect: checking the writing in this image…":"Manual language selected.";
  controls();$("progress").value=0;$("percent").textContent="0%";status("Preparing text reader…");
  try{
@@ -204,7 +214,7 @@ async function startReading(){
  let abandon=false;make.then(w=>{if(abandon||active!==job)w.terminate()},()=>{});
  try{job.worker=await timed(make,auto?115000:85000)}catch(e){abandon=true;throw e}
  if(active!==job){job.worker.terminate();return}
- await job.worker.setParameters({tessedit_pageseg_mode:forcedLine?"6":"3",preserve_interword_spaces:"0"});
+ await job.worker.setParameters({tessedit_pageseg_mode:mode,preserve_interword_spaces:"0"});
  const c=outputCanvas();
  let {data}=await timed(job.worker.recognize(c,{}, {blocks:true,text:true}),90000);if(active!==job)return;
  if(auto){
@@ -212,14 +222,14 @@ async function startReading(){
    lang=choice.code;phase=2;updateProgress(.45);let refined=false;status("Auto Detect: "+choice.label+" se text saaf kar rahe hain…");
    try{
     await timed(job.worker.reinitialize(lang.split("+"),1),30000);
-    if(active!==job)return;await job.worker.setParameters({tessedit_pageseg_mode:forcedLine?"6":"3",preserve_interword_spaces:"0"});
+    if(active!==job)return;await job.worker.setParameters({tessedit_pageseg_mode:mode,preserve_interword_spaces:"0"});
     const clean=(await timed(job.worker.recognize(c,{}, {blocks:true,text:true}),65000)).data;
     if(clean.text.trim()){data=clean;refined=true;}
    }catch(e){if(active===job)console.warn("Second OCR pass unavailable:",e.message)}
    if(active!==job)return;
    $("languageHint").textContent=refined?("Auto: "+choice.label+(choice.uncertain?" · unsure, manual language try kar sakte hain.":" · change in dropdown if needed.")):"Auto: first pass only · manual language try kar sakte hain.";
  }
- updateProgress(1);$("guideText").textContent=region?"Box ko move karein ya naya area draw karein.":"Sirf ek hissa chahiye? Photo par drag kijiye.";const output=$("output"),rows=reviewTools.lines(data.blocks),attempt=autoBlessing.apply(c,data.text.replace(/\f/g,"").trim(),rows,lang),emojis=autoEmoji.apply(c,attempt.text,rows),value=emojis.text;output.value=value;output.dir=["urd","ara"].includes(lang)?"rtl":"auto";previousJoin=null;$("undo").hidden=true;
+ updateProgress(1);$("guideText").textContent=region?"Box ko move karein ya naya area draw karein.":"Sirf ek hissa chahiye? Photo par drag kijiye.";const output=$("output"),allRows=reviewTools.lines(data.blocks),chosenLine=region?.singleLine?directLineText(data,allRows,c.height):{text:data.text,rows:allRows},rows=chosenLine.rows,attempt=autoBlessing.apply(c,chosenLine.text.replace(/\f/g,"").trim(),rows,lang),emojis=autoEmoji.apply(c,attempt.text,rows),value=emojis.text;output.value=value;output.dir=["urd","ara"].includes(lang)?"rtl":"auto";previousJoin=null;$("undo").hidden=true;
  const compare=$("comparison");compare.width=c.width;compare.height=c.height;compare.getContext("2d").drawImage(c,0,0);$("editorPanel").hidden=false;$("copydock").hidden=!value;document.body.classList.toggle("has-result",Boolean(value));resultView("text");count();reviewSource=c;reviewLines=rows;verified.clear();refreshReview();
  status(emojis.count?"Emoji detected in image. Small or unclear emoji may be missed.":attempt.count?"ﷺ detected in the image. Please compare before sharing.":value?(data.confidence>=75?"Text ready. Copy se pehle spelling aur numbers check kar lijiye.":"Text ready, lekin image se kuch words galat aaye ho sakte hain. Compare kijiye."):"Text nahi mila. Crop ya language badal ke try kijiye.",!value);
  if(value&&matchMedia("(max-width: 690px)").matches)$("result").scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});if(!value)$("retry").hidden=false;
