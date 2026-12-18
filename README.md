@@ -17,3 +17,5 @@ Emoji recognition is experimental and intentionally limited: supported high-conf
 
 ## Direct selection test
 Upload an image, drag directly around the text on the preview, and release. The selected area is immediately read without pressing Apply or Extract. Drag the selection to move it; drag a corner to resize it. Read whole image is the keyboard-accessible alternative. Auto language remains the default. The existing emoji behavior is unchanged.
+
+Daily-use test: pinch with two fingers to zoom, then drag with one finger to read; Reset zoom brings the whole image back. Review text shows amounts and some low-confidence words. Confirm edit only changes the selected text after you choose it. Keep this text holds the current edit in memory for this image; Copy all combines kept parts with the current result. A new image clears the kept parts.

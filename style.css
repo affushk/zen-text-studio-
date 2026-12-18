@@ -36,3 +36,5 @@ main{padding-top:18px}.source h1{margin:0;font-size:24px;letter-spacing:-.045em}
 .copydock .primary{border-radius:14px}.note{font-size:12px}
 @media(max-width:690px){.nav{min-height:62px}.card{border-radius:20px}.image-guide button{max-width:46%;white-space:normal;line-height:1.17}}
 @media(prefers-reduced-motion:reduce){#progress::-webkit-progress-value{transition:none}}
+
+.picture-actions,.collect{display:flex;align-items:center;flex-wrap:wrap;gap:6px}.collect{margin:5px 0}.collect #keptCount{color:var(--muted);font-size:12px}.collect button{font-size:12px}.amount-card .check-chip{background:var(--card);color:var(--teal);border-color:var(--teal)}.amount-card .check-chip[aria-pressed=true]{background:var(--teal);color:var(--white)}#stage{transform-origin:50% 50%}#viewport{overflow:hidden}
