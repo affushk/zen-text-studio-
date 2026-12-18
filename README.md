@@ -7,3 +7,5 @@ English includes Roman Hinglish; choose Hindi + English for mixed Devanagari and
 
 ## Test branch: amount review and suggested crop
 Auto Crop looks for white text labels, not all sources of text. Preview and confirm the region before extracting. Check amount displays the recognized value and the original line when OCR can match one, or the selected image otherwise. Confirm amount is a manual edit; no OCR amount is silently changed.
+
+The separate auto-symbol test attempts the compact ﷺ mark in high-contrast yellow-on-dark Latin text; it matches the image shape, not a name. It is not a universal mixed-script recognizer. Manual Insert ﷺ is still available. The matching templates are glyph renderings from Noto Naskh Arabic Regular/Bold.
