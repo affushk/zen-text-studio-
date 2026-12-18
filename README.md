@@ -1,5 +1,5 @@
-# ZEN Text Studio
-A static mobile OCR tool by ZEN CREATIVITY (@zencreativity27). All image processing and recognition run in your browser. Pinned Tesseract.js scripts/model downloads need an internet connection when not cached. No account, upload endpoint, or API key.
+# ALTAF Textile Designer · Image to Text
+A static mobile OCR tool by ALTAF Textile Designer. All image processing and recognition run in your browser. Pinned Tesseract.js scripts/model downloads need an internet connection when not cached. No account, upload endpoint, or API key.
  
 Run locally: `python3 -m http.server 8000`. For GitHub Pages, after these files are in the repository, open **Settings → Pages → Deploy from a branch → main → /(root) → Save**. Find the verified live link under Settings → Pages after the deployment succeeds. The source repository URL is not the website URL.
 
@@ -13,3 +13,7 @@ The separate auto-symbol test attempts the compact ﷺ mark in high-contrast yel
 Auto Detect checks supported scripts, then refines recognition with the closest language group. Hindi and Marathi, and Arabic and Urdu, share scripts and are grouped rather than claimed to be individually identified. The initial download is larger than manual mode. Short, decorative, or mixed text can still need manual selection. Drag the crop interior to move, and corners to resize; Fine adjust (%) provides keyboard-friendly precise input.
 
 Emoji recognition is experimental and intentionally limited: supported high-confidence colour matches include red heart, thumbs-up, fire, star, laughing, smiling, heart-eyes, folded hands, and green check. Fonts/styles, pale symbols (such as a white dove), cropped symbols, and similar icons can be missed. It does not invent unknown emoji. The recognition templates are renderings from Noto Color Emoji. The tool may retain OCR artifacts near unsupported marks.
+
+
+## Direct selection test
+Upload an image, drag directly around the text on the preview, and release. The selected area is immediately read without pressing Apply or Extract. Drag the selection to move it; drag a corner to resize it. Read whole image is the keyboard-accessible alternative. Auto language remains the default. The existing emoji behavior is unchanged.

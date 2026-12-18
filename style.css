@@ -12,3 +12,27 @@ button,select,textarea,input{font:inherit}button{border:1px solid var(--line);ba
 #selection .corner{display:none}.cropping #selection{pointer-events:auto;cursor:move}.cropping #selection .corner{display:block;position:absolute;width:30px;height:30px;z-index:2;border:0;touch-action:none}.corner::after{content:"";display:block;position:absolute;inset:8px;border-radius:100%;background:white;border:2px solid #175747;box-shadow:0 0 0 1px #172019}.corner.nw{left:-9px;top:-9px;cursor:nwse-resize}.corner.ne{right:-9px;top:-9px;cursor:nesw-resize}.corner.sw{left:-9px;bottom:-9px;cursor:nesw-resize}.corner.se{right:-9px;bottom:-9px;cursor:nwse-resize}
 .precision{margin:8px 0}#cropPanel .toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto}#cropPanel button{min-height:44px}
 @media(max-width:430px){#toolbar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}#toolbar>button{width:100%;padding:4px 3px;font-size:13px}#toolbar>button svg{width:14px;height:14px}#toolbar .zoom-group{grid-column:1/-1;margin:0 auto}#language{font-size:16px}}
+
+main{padding-top:18px}.source h1{margin:0;font-size:24px;letter-spacing:-.045em}.grid{gap:14px}.grid:not(.has-image){max-width:650px;margin-inline:auto}.intro,.stepbar{display:none}.image-guide{display:flex;justify-content:space-between;gap:5px;align-items:center;margin:0 0 8px}.image-guide p{color:var(--muted);font-size:13px;font-weight:650}.image-guide button{flex:none;font-size:12px;padding:3px 5px}.language-panel{margin:0 0 12px}.language-panel label{margin-top:8px}.language-panel[open] summary,.editor-actions[open] summary{margin-bottom:7px}
+#viewport{max-height:none;overflow:hidden}#stage{width:100%;overflow:visible;isolation:isolate}#stage canvas{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.has-image #stage{touch-action:none}#stage.cropping{cursor:crosshair}.selection-busy #stage{opacity:.92;cursor:progress}#selection{border-color:#fff;outline:1px solid #237968}.selection-busy #selection{pointer-events:none}
+#working{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:8px}.status:empty{display:none}#percent{min-width:35px;color:var(--teal);font-size:12px;font-weight:750}
+[data-run=busy] #status::before{content:"";display:inline-block;width:9px;height:9px;border:2px solid var(--teal);border-right-color:transparent;border-radius:50%;margin-right:6px;animation:zen-spin .8s linear infinite}
+@keyframes zen-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){[data-run=busy] #status::before{animation:none}}
+@media(max-width:690px){main{padding-top:12px}.card{padding:12px}.image-guide p{font-size:12px}.note{margin:7px 0 13px}}
+
+.brand-stack{display:flex;flex-direction:column;line-height:1.13}.brand-stack strong{font-size:16px;font-weight:750;letter-spacing:-.025em}.brand-stack small{font-size:11px;color:var(--muted);letter-spacing:.035em;margin-top:4px}#result{scroll-margin-top:10px}
+
+/* Keep the canvas and the one next action visually prominent. */
+.nav{min-height:68px}.brand img{border-radius:12px}.card{border-radius:24px}
+.drop{border-radius:20px;border-color:color-mix(in srgb,var(--teal) 27%,var(--line));background:linear-gradient(145deg,var(--wash),var(--card))}
+.drop .badge{box-shadow:0 5px 16px #0e54441a}.drop .primary{min-width:156px;min-height:48px;border-radius:14px}
+.image-guide{border-radius:12px;padding:5px 9px;background:var(--wash)}.image-guide p{padding-block:3px}
+#viewport{border-radius:17px}#selection{border:2px solid #f5fffa;outline:2px solid #28a88a}
+#progress{appearance:none;border:0;border-radius:50px;overflow:hidden;background:var(--soft)}
+#progress::-webkit-progress-bar{background:var(--soft)}#progress::-webkit-progress-value{background:linear-gradient(90deg,#2b8973,#70c4a9);border-radius:50px;transition:width .25s ease}
+#progress::-moz-progress-bar{background:linear-gradient(90deg,#2b8973,#70c4a9);border-radius:50px}
+#working{margin-top:10px;padding:6px 9px;border:1px solid var(--line);border-radius:14px;background:var(--wash)}
+.copydock .primary{border-radius:14px}.note{font-size:12px}
+@media(max-width:690px){.nav{min-height:62px}.card{border-radius:20px}.image-guide button{max-width:46%;white-space:normal;line-height:1.17}}
+@media(prefers-reduced-motion:reduce){#progress::-webkit-progress-value{transition:none}}

@@ -3,15 +3,18 @@ const $=id=>document.getElementById(id), nodes=(s)=>[...document.querySelectorAl
 const logo=(path)=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+path+'</svg>';
 const icons={upload:'<path d="M12 16V4m-5 5 5-5 5 5M4 16v4h16v-4"/>',crop:'<path d="M6 3v15h15M3 6h15v15"/>',rotate:'<path d="M3 11a9 9 0 1 1 2 7M3 5v6h6"/>',scan:'<path d="M4 8V4h4m8 0h4v4m0 8v4h-4m-8 0H4v-4m4-4h8"/>',copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 4H6a2 2 0 0 0-2 2v10"/>',download:'<path d="M12 4v12m-5-5 5 5 5-5M4 17v3h16v-3"/>',lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/>',moon:'<path d="M20 15A8.5 8.5 0 0 1 9 4a8.5 8.5 0 1 0 11 11Z"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/>'};
 function decorate(id,k){const e=$(id);e.insertAdjacentHTML("afterbegin",logo(icons[k]))}
-Object.entries({choose:"upload",uploadIcon:"upload",extract:"scan",crop:"crop",rotate:"rotate",copy:"copy",download:"download",lockIcon:"lock"}).forEach(([a,b])=>decorate(a,b));
+Object.entries({choose:"upload",uploadIcon:"upload",copy:"copy",download:"download",lockIcon:"lock"}).forEach(([a,b])=>decorate(a,b));
 let theme="light";try{theme=localStorage.getItem("zen-ocr-theme")||"light"}catch{}
 function renderTheme(){document.documentElement.dataset.theme=theme;$("theme").innerHTML=logo(icons[theme==="dark"?"sun":"moon"]);$("theme").setAttribute("aria-label",theme==="dark"?"Switch to light mode":"Switch to dark mode")}
 renderTheme();$("theme").onclick=()=>{theme=theme==="dark"?"light":"dark";try{localStorage.setItem("zen-ocr-theme",theme)}catch{}renderTheme()};
-let image=null,angle=0,zoom=1,region=null,draft=null,origin=null,active=null,request=0,lib=null,previousJoin=null;
+let image=null,angle=0,region=null,draft=null,origin=null,active=null,request=0,lib=null,previousJoin=null;
 const minmax=(v,l,h)=>Math.min(Math.max(v,l),h);
 const status=(message,err=false)=>{$("status").textContent=message;$("status").classList.toggle("error",err)};
 function resetResult(){forgetReview();for(const id of ["editorPanel","copydock"])$(id).hidden=true;document.body.classList.remove("has-result");$("output").value="";previousJoin=null;$("undo").hidden=true}
-function reflow(){const e=$("stage");e.style.width=100*zoom+"%";$("zoom").textContent=Math.round(100*zoom)+"%";$("minus").disabled=zoom<=1;$("plus").disabled=zoom>=3}
+function reflow(){const c=$("preview"),stage=$("stage");if(!c.width||!c.height)return;
+ const v=window.innerHeight||800, maxH=Math.max(240,Math.min(v*.53,530));stage.style.maxWidth=(maxH*c.width/c.height)+"px";
+}
+window.addEventListener("resize",()=>{if(image)reflow()});
 function paint(){
  if(!image)return;
  const c=$("preview"), canvas=$("viewport"), sideways=angle%180!==0, iw=image.naturalWidth,ih=image.naturalHeight,s=Math.min(1,2048/Math.max(iw,ih));
@@ -24,56 +27,58 @@ function outputCanvas(){const iw=image.naturalWidth,ih=image.naturalHeight,side=
 }
 function resultView(which){$("textView").hidden=which==="image";$("imageView").hidden=which!=="image";for(const [id,on] of [["textTab",which==="text"],["imageTab",which==="image"]]){$(id).classList.toggle("is-active",on);$(id).setAttribute("aria-pressed",on)}}
 $("textTab").onclick=()=>resultView("text");$("imageTab").onclick=()=>resultView("image");
-function controls(){const busy=active!==null;for(const id of ["replace","rotate","crop","autoCrop","resetCrop","language","lineMode","newImage"] )$(id).disabled=busy;$("extract").disabled=busy||!image||draft!==null;$("working").hidden=!busy}
+const updateProgress=(n)=>{const p=$("progress"),v=Math.max(Number(p.value)||0,n);p.value=v;$("percent").textContent=Math.round(v*100)+"%"};
+function controls(){const busy=active!==null;
+ for(const id of ["replace","language","newImage","whole","clearSelection"])$(id).disabled=busy;
+ $("working").hidden=!busy;$("source").dataset.run=busy?"busy":"idle";
+ $("workspace").classList.toggle("selection-busy",busy);
+}
 async function loadImage(file){
  if(!file||active)return;
  if(!/^image\/(png|jpeg|webp)$/.test(file.type)||file.size>20*1024*1024){status("PNG, JPG ya WebP image select kijiye (20 MB tak).",true);return}
  const id=++request,url=URL.createObjectURL(file);
  try{const next=new Image();next.src=url;await next.decode();if(id!==request)return;
  if(next.naturalWidth*next.naturalHeight>48000000)throw Error("Image too large — crop or resize before opening.");
- image=next;endCrop();angle=0;zoom=1;region=null;$("resetCrop").hidden=true;$("drop").hidden=true;$("picture").hidden=false;$("replace").hidden=false;$("filename").textContent=file.name;resetResult();paint();status("Ready. Crop optional hai.");$("language").onchange();controls();
+ image=next;angle=0;region=null;draft=null;motion=null;$("clearSelection").hidden=true;$("retry").hidden=true;$("result").hidden=false;$("workspace").classList.add("has-image");$("stage").classList.add("cropping");$("drop").hidden=true;$("picture").hidden=false;$("replace").hidden=false;$("filename").textContent=file.name;resetResult();paint();status("");$("guideText").textContent="Text ke around finger drag kijiye.";$("language").onchange();controls();
  }catch(e){if(id===request)status(e.message.includes("large")?e.message:"Image open nahi hui. Doosri file try kijiye.",true)}finally{URL.revokeObjectURL(url)}
 }
 $("file").onchange=e=>{loadImage(e.target.files[0]);e.target.value=""};
 for(const id of ["choose","replace","newImage"])$(id).onclick=()=>$("file").click();
 const drop=$("drop");drop.ondragover=e=>{e.preventDefault();drop.classList.add("drag")};drop.ondragleave=()=>drop.classList.remove("drag");drop.ondrop=e=>{e.preventDefault();drop.classList.remove("drag");loadImage(e.dataTransfer.files[0])};
-$("sample").onclick=()=>{const c=document.createElement("canvas");c.width=840;c.height=490;const p=c.getContext("2d");p.fillStyle="#f7f1da";p.fillRect(0,0,840,490);p.strokeStyle="#527a66";p.lineWidth=5;p.strokeRect(30,30,780,430);p.fillStyle="#244237";p.textAlign="center";p.font="700 24px sans-serif";p.fillText("ZEN STUDIO   •   SAMPLE POST",420,100);p.font="700 54px Georgia";p.fillText("Make room",420,225);p.fillText("for good ideas.",420,300);p.fillRect(369,352,102,3);p.font="24px sans-serif";p.fillText("Save what inspires you.",420,408);c.toBlob(b=>loadImage(new File([b],"ZEN sample post.png",{type:"image/png"})))};
-function drawSelection(){const d=draft??region,e=$("selection");e.hidden=!d;if(!d)return;for(const [key,v] of Object.entries({left:d.x,top:d.y,width:d.w,height:d.h}))e.style[key]=(100*v)+"%";e.style.boxShadow=draft?"":"none";if(draft)for(const input of nodes("[data-key]"))input.value=Math.round(100*draft[input.dataset.key])}
-function cropMessage(t=""){const e=$("cropHint");e.textContent=t;e.hidden=!t}
-function endCrop(){cropMessage();draft=null;origin=null;$("cropPanel").hidden=true;$("stage").classList.remove("cropping");$("crop").setAttribute("aria-pressed","false");drawSelection();controls()}
-function startCrop(box){draft=box;$("cropPanel").hidden=false;$("stage").classList.add("cropping");$("crop").setAttribute("aria-pressed","true");drawSelection();controls()}
-$("crop").onclick=()=>{cropMessage();startCrop(region?{...region}:{x:.12,y:.12,w:.76,h:.76})};
-$("autoCrop").onclick=()=>{const box=reviewTools.suggestion($("preview"));if(!box){cropMessage("Safed text box nahi mila. Manual Crop use kijiye.");return}startCrop(box);cropMessage("Text box suggest hua. Check karke Apply crop dabaiye.")};
-$("cancelCrop").onclick=endCrop;
-$("useCrop").onclick=()=>{region={...draft};endCrop();$("resetCrop").hidden=false;status("Crop applied. Extract text dabaiye.")};
-$("resetCrop").onclick=()=>{region=null;endCrop();$("resetCrop").hidden=true;status("Full image selected.")};
-$("rotate").onclick=()=>{region=null;endCrop();angle=(angle+90)%360;paint();$("resetCrop").hidden=true;status("Image rotated. Extract text dobara chala sakte hain.")};
-$("minus").onclick=()=>{zoom=minmax(zoom-.25,1,3);reflow()};$("plus").onclick=()=>{zoom=minmax(zoom+.25,1,3);reflow()};
-for(const input of nodes("[data-key]"))input.onchange=()=>{if(!draft)return;const k=input.dataset.key,n=Number(input.value)/100;if(!Number.isFinite(n))return;const limit={x:1-draft.w,y:1-draft.h,w:1-draft.x,h:1-draft.y};draft[k]=minmax(n,k==="w"||k==="h"?.01:0,limit[k]);drawSelection()};
+$("sample").onclick=()=>{const c=document.createElement("canvas");c.width=840;c.height=490;const p=c.getContext("2d");p.fillStyle="#f7f1da";p.fillRect(0,0,840,490);p.strokeStyle="#527a66";p.lineWidth=5;p.strokeRect(30,30,780,430);p.fillStyle="#244237";p.textAlign="center";p.font="700 24px sans-serif";p.fillText("ALTAF TEXTILE DESIGNER   •   SAMPLE",420,100);p.font="700 54px Georgia";p.fillText("Make room",420,225);p.fillText("for good ideas.",420,300);p.fillRect(369,352,102,3);p.font="24px sans-serif";p.fillText("Save what inspires you.",420,408);c.toBlob(b=>loadImage(new File([b],"Altaf sample.png",{type:"image/png"})))};
+function drawSelection(){const d=draft??region,e=$("selection");e.hidden=!d;if(!d)return;for(const [key,v] of Object.entries({left:d.x,top:d.y,width:d.w,height:d.h}))e.style[key]=(100*v)+"%";e.style.boxShadow=draft?"":"none"}
+function applyAndRead(next){region=next;draft=next?{...next}:null;drawSelection();$("clearSelection").hidden=!next;
+ $("guideText").textContent=next?"Box pakadkar move karein ya naya area draw karein.":"Reading the whole image.";
+ resetResult();$("retry").hidden=true;status(next?"✓ Area selected":"✓ Image selected");startReading();}
+$("clearSelection").onclick=()=>{draft=null;region=null;drawSelection();$("clearSelection").hidden=true;resetResult();$("retry").hidden=true;status("");$("guideText").textContent="Text ke around finger drag kijiye."};
+$("whole").onclick=()=>{if(image&&!active)applyAndRead(null)};
+$("retry").onclick=()=>{if(image&&!active){$("retry").hidden=true;startReading()}};
 const stage=$("stage");let motion=null,frame=0;
 function point(e){const s=motion?.bounds??stage.getBoundingClientRect();return {x:minmax((e.clientX-s.left)/s.width,0,1),y:minmax((e.clientY-s.top)/s.height,0,1)}}
 function fromMotion(e){
- if(!motion||motion.id!==e.pointerId||!draft)return;
+ if(!motion||motion.id!==e.pointerId)return;
  const p=point(e),m=motion,b=m.initial,dx=p.x-m.point.x,dy=p.y-m.point.y;
+ if(Math.abs(dx)<.006&&Math.abs(dy)<.006&&!m.changed)return;
  if(m.type==="move")draft={...b,x:minmax(b.x+dx,0,1-b.w),y:minmax(b.y+dy,0,1-b.h)};
  else if(m.type==="draw"){
-  const w=Math.abs(dx),h=Math.abs(dy);if(w>.007&&h>.007)draft={x:Math.min(p.x,m.point.x),y:Math.min(p.y,m.point.y),w,h};
+  const w=Math.abs(dx),h=Math.abs(dy);if(w>.014&&h>.014){draft={x:Math.min(p.x,m.point.x),y:Math.min(p.y,m.point.y),w,h};m.changed=true}else return;
  }else{
   const east=m.type.includes("e"),south=m.type.includes("s"),left=east?b.x:minmax(b.x+dx,0,b.x+b.w-.035),top=south?b.y:minmax(b.y+dy,0,b.y+b.h-.035);
   const right=east?minmax(b.x+b.w+dx,b.x+.035,1):b.x+b.w,bottom=south?minmax(b.y+b.h+dy,b.y+.035,1):b.y+b.h;
   draft={x:left,y:top,w:right-left,h:bottom-top};
  }
- if(!frame)frame=requestAnimationFrame(()=>{frame=0;drawSelection()});
+ m.changed=true;if(!frame)frame=requestAnimationFrame(()=>{frame=0;drawSelection()});
 }
 stage.onpointerdown=e=>{
- if(!draft||!e.isPrimary||e.button!==0)return;
- const p=point(e),b=draft, corner=e.target.dataset.corner,inside=p.x>=b.x&&p.x<=b.x+b.w&&p.y>=b.y&&p.y<=b.y+b.h;
+ if(!image||active||!e.isPrimary||e.button!==0)return;
+ const p=point(e),b=draft, corner=e.target.dataset.corner,inside=b&&p.x>=b.x&&p.x<=b.x+b.w&&p.y>=b.y&&p.y<=b.y+b.h;
  motion={id:e.pointerId,bounds:stage.getBoundingClientRect(),point:p,initial:{...b},type:corner||(inside?"move":"draw")};
  stage.setPointerCapture(e.pointerId);
 };
 stage.onpointermove=fromMotion;
-stage.onpointerup=e=>{fromMotion(e);motion=null};
-stage.onpointercancel=stage.onlostpointercapture=()=>{motion=null};
+stage.onpointerup=e=>{fromMotion(e);const finished=motion;motion=null;if(finished?.changed&&draft)applyAndRead({...draft})};
+stage.onpointercancel=stage.onlostpointercapture=()=>{if(motion){motion=null;draft=region?{...region}:null;drawSelection()}};
+
 const engineUrl="https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.min.js";
 function engine(){if(window.Tesseract)return Promise.resolve(window.Tesseract);if(!lib)lib=new Promise((ok,bad)=>{const s=document.createElement("script");s.src=engineUrl;s.integrity="sha384-r1ru3tcf6FhnCFR4B7pIFG+BhFF9LlFtz/P1y4pblWn3AGs9y3lBx5SKLNf4+rED";s.crossOrigin="anonymous";s.onload=()=>window.Tesseract?ok(window.Tesseract):bad(Error("OCR script unavailable"));s.onerror=()=>{s.remove();bad(Error("OCR script unavailable"))};document.head.append(s)}).catch(e=>{lib=null;throw e});return lib}
 function count(){const s=$("output").value.trim();$("count").textContent=(s?s.split(/\s+/u).length:0)+" words";for(const id of ["copy","download","join"])$(id).disabled=!s}
@@ -136,14 +141,14 @@ function autoWriting(text){
 }
 $("language").onchange=()=>{$("languageHint").textContent=$("language").value==="auto"?"Auto Detect checks the writing in each new image.":"Manual language selected."};
 function timed(p,t){return new Promise((ok,bad)=>{const i=setTimeout(()=>bad(Error("timeout")),t);Promise.resolve(p).then(x=>{clearTimeout(i);ok(x)},e=>{clearTimeout(i);bad(e)})})}
-$("extract").onclick=async()=>{
- if(!image||active||draft)return;
- const job={worker:null};active=job;const chosen=$("language").value, forcedLine=$("lineMode").checked, auto=chosen==="auto";
- let lang=chosen;$("languageHint").textContent=auto?"Auto Detect: checking the writing in this image…":"Manual language selected.";
- controls();$("progress").removeAttribute("value");status("OCR engine aur language files load ho rahi hain…");
+async function startReading(){
+ if(!image||active)return;
+ const job={worker:null};active=job;const chosen=$("language").value, forcedLine=Boolean(region), auto=chosen==="auto";
+ let lang=chosen,phase=1;$("languageHint").textContent=auto?"Auto Detect: checking the writing in this image…":"Manual language selected.";
+ controls();$("progress").value=0;$("percent").textContent="0%";status("Preparing text reader…");
  try{
  const ocr=await timed(engine(),25000);if(active!==job)return;
- const make=ocr.createWorker(auto?["eng","hin","guj","ara","ben","pan","urd","mar"]:lang.split("+"),1,{workerPath:"https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/worker.min.js",corePath:"https://cdn.jsdelivr.net/npm/tesseract.js-core@6.0.0",logger:m=>{if(active!==job)return;if(m.status==="recognizing text"){$("progress").value=m.progress||0;status("Text padh rahe hain… "+Math.round((m.progress||0)*100)+"%")}else if(m.status==="loading language traineddata")status("Language files load ho rahi hain…")},errorHandler:()=>{}});
+ const make=ocr.createWorker(auto?["eng","hin","guj","ara","ben","pan","urd","mar"]:lang.split("+"),1,{workerPath:"https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/worker.min.js",corePath:"https://cdn.jsdelivr.net/npm/tesseract.js-core@6.0.0",logger:m=>{if(active!==job)return;if(m.status==="recognizing text"){updateProgress(auto?(phase===1?(m.progress||0)*.43:.45+(m.progress||0)*.52):(m.progress||0)*.97);status(phase===1&&auto?"Detecting language…":"Reading selected text…")}else if(m.status==="loading language traineddata")status("Language files load ho rahi hain…")},errorHandler:()=>{}});
  let abandon=false;make.then(w=>{if(abandon||active!==job)w.terminate()},()=>{});
  try{job.worker=await timed(make,auto?115000:85000)}catch(e){abandon=true;throw e}
  if(active!==job){job.worker.terminate();return}
@@ -152,7 +157,7 @@ $("extract").onclick=async()=>{
  let {data}=await timed(job.worker.recognize(c,{}, {blocks:true,text:true}),90000);if(active!==job)return;
  if(auto){
    const choice=autoWriting(data.text);
-   lang=choice.code;let refined=false;status("Auto Detect: "+choice.label+" se text saaf kar rahe hain…");
+   lang=choice.code;phase=2;updateProgress(.45);let refined=false;status("Auto Detect: "+choice.label+" se text saaf kar rahe hain…");
    try{
     await timed(job.worker.reinitialize(lang.split("+"),1),30000);
     if(active!==job)return;await job.worker.setParameters({tessedit_pageseg_mode:forcedLine?"6":"3",preserve_interword_spaces:"0"});
@@ -162,14 +167,14 @@ $("extract").onclick=async()=>{
    if(active!==job)return;
    $("languageHint").textContent=refined?("Auto: "+choice.label+(choice.uncertain?" · unsure, manual language try kar sakte hain.":" · change in dropdown if needed.")):"Auto: first pass only · manual language try kar sakte hain.";
  }
- const output=$("output"),rows=reviewTools.lines(data.blocks),attempt=autoBlessing.apply(c,data.text.replace(/\f/g,"").trim(),rows,lang),emojis=autoEmoji.apply(c,attempt.text,rows),value=emojis.text;output.value=value;output.dir=["urd","ara"].includes(lang)?"rtl":"auto";previousJoin=null;$("undo").hidden=true;
+ updateProgress(1);$("guideText").textContent=region?"Box ko move karein ya naya area draw karein.":"Sirf ek hissa chahiye? Photo par drag kijiye.";const output=$("output"),rows=reviewTools.lines(data.blocks),attempt=autoBlessing.apply(c,data.text.replace(/\f/g,"").trim(),rows,lang),emojis=autoEmoji.apply(c,attempt.text,rows),value=emojis.text;output.value=value;output.dir=["urd","ara"].includes(lang)?"rtl":"auto";previousJoin=null;$("undo").hidden=true;
  const compare=$("comparison");compare.width=c.width;compare.height=c.height;compare.getContext("2d").drawImage(c,0,0);$("editorPanel").hidden=false;$("copydock").hidden=!value;document.body.classList.toggle("has-result",Boolean(value));resultView("text");count();reviewSource=c;reviewLines=rows;verified.clear();refreshReview();
  status(emojis.count?"Emoji detected in image. Small or unclear emoji may be missed.":attempt.count?"ﷺ detected in the image. Please compare before sharing.":value?(data.confidence>=75?"Text ready. Copy se pehle spelling aur numbers check kar lijiye.":"Text ready, lekin image se kuch words galat aaye ho sakte hain. Compare kijiye."):"Text nahi mila. Crop ya language badal ke try kijiye.",!value);
- if(value&&matchMedia("(max-width: 690px)").matches)$("editorPanel").scrollIntoView({block:"start"});
- }catch(e){if(active===job){console.warn("OCR failed:",e.message);status("OCR complete nahi hua. Internet check karke retry kijiye, ya chhota crop try kijiye.",true)}}
+ if(value&&matchMedia("(max-width: 690px)").matches)$("result").scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});if(!value)$("retry").hidden=false;
+ }catch(e){if(active===job){console.warn("OCR failed:",e.message);status("Text nahi nikla. Internet check kijiye, ya chhota area select kijiye.",true);$("retry").hidden=false}}
  finally{if(job.worker)await job.worker.terminate().catch(()=>{});if(active===job){active=null;controls()}}
-};
-$("cancel").onclick=()=>{const j=active;if(!j)return;active=null;if(j.worker)j.worker.terminate().catch(()=>{});controls();status("Stopped. Aap dobara Extract text chala sakte hain.")};
+}
+$("cancel").onclick=()=>{const j=active;if(!j)return;active=null;if(j.worker)j.worker.terminate().catch(()=>{});controls();status("Stopped. Area dobara select kijiye ya Try again dabaiye.");$("retry").hidden=false};
 $("join").onclick=()=>{const e=$("output"),s=e.value.replace(/\s*\n\s*/gu," ");if(s===e.value)return;previousJoin=e.value;e.value=s;$("undo").hidden=false;verified.clear();count();refreshReview()};
 $("undo").onclick=()=>{if(previousJoin!==null)$("output").value=previousJoin;previousJoin=null;$("undo").hidden=true;verified.clear();count();refreshReview()};
 let clipboardTimer;
@@ -177,5 +182,5 @@ $("copy").onclick=async()=>{const field=$("output");if(!field.value.trim())retur
  try{await navigator.clipboard.writeText(field.value)}catch{resultView("text");field.focus();field.select();field.setSelectionRange(0,field.value.length);if(!document.execCommand("copy")){status("Text select kar diya hai. Phone ke Copy option se copy kijiye.");return}}
  const button=$("copy");button.textContent="Copied ✓";clearTimeout(clipboardTimer);clipboardTimer=setTimeout(()=>{button.textContent="Copy text";decorate("copy","copy")},1700);
 };
-$("download").onclick=()=>{const value=$("output").value;if(!value.trim())return;const url=URL.createObjectURL(new Blob([value],{type:"text/plain;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="zen-text-studio.txt";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+$("download").onclick=()=>{const value=$("output").value;if(!value.trim())return;const url=URL.createObjectURL(new Blob([value],{type:"text/plain;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="altaf-image-to-text.txt";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
 controls();
