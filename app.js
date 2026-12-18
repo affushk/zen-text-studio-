@@ -39,7 +39,7 @@ async function loadImage(file){
  const id=++request,url=URL.createObjectURL(file);
  try{const next=new Image();next.src=url;await next.decode();if(id!==request)return;
  if(next.naturalWidth*next.naturalHeight>48000000)throw Error("Image too large — crop or resize before opening.");
- image=next;angle=0;region=null;draft=null;motion=null;kept=[];updateKept();resetPhotoZoom();$("clearSelection").hidden=true;$("retry").hidden=true;$("result").hidden=false;$("workspace").classList.add("has-image");$("stage").classList.add("cropping");$("drop").hidden=true;$("picture").hidden=false;$("replace").hidden=false;$("filename").textContent=file.name;resetResult();paint();status("");$("guideText").textContent="Text ke around finger drag kijiye.";$("language").onchange();controls();
+ image=next;angle=0;region=null;draft=null;motion=null;kept=[];updateKept();resetPhotoZoom();$("clearSelection").hidden=true;$("retry").hidden=true;$("result").hidden=false;$("workspace").classList.add("has-image");$("stage").classList.add("cropping");$("drop").hidden=true;$("picture").hidden=false;$("replace").hidden=false;$("filename").textContent=file.name;resetResult();paint();status("");$("guideText").textContent="Line par seedha drag kijiye, ya text ke around box banaiye.";$("language").onchange();controls();
  }catch(e){if(id===request)status(e.message.includes("large")?e.message:"Image open nahi hui. Doosri file try kijiye.",true)}finally{URL.revokeObjectURL(url)}
 }
 $("file").onchange=e=>{loadImage(e.target.files[0]);e.target.value=""};
@@ -50,7 +50,7 @@ function drawSelection(){const d=draft??region,e=$("selection");e.hidden=!d;if(!
 function applyAndRead(next){region=next;draft=next?{...next}:null;drawSelection();$("clearSelection").hidden=!next;
  $("guideText").textContent=next?"Box pakadkar move karein ya naya area draw karein.":"Reading the whole image.";
  resetResult();$("retry").hidden=true;status(next?"✓ Area selected":"✓ Image selected");startReading();}
-$("clearSelection").onclick=()=>{draft=null;region=null;drawSelection();$("clearSelection").hidden=true;resetResult();$("retry").hidden=true;status("");$("guideText").textContent="Text ke around finger drag kijiye."};
+$("clearSelection").onclick=()=>{draft=null;region=null;drawSelection();$("clearSelection").hidden=true;resetResult();$("retry").hidden=true;status("");$("guideText").textContent="Line par seedha drag kijiye, ya text ke around box banaiye."};
 $("whole").onclick=()=>{if(image&&!active)applyAndRead(null)};
 $("retry").onclick=()=>{if(image&&!active){$("retry").hidden=true;startReading()}};
 const stage=$("stage");let motion=null,frame=0,photoZoom=1,panX=0,panY=0,pinch=null,ignoreTouch=false;const fingers=new Map();
@@ -77,7 +77,15 @@ function fromMotion(e){
  if(Math.abs(dx)<.006&&Math.abs(dy)<.006&&!m.changed)return;
  if(m.type==="move")draft={...b,x:minmax(b.x+dx,0,1-b.w),y:minmax(b.y+dy,0,1-b.h)};
  else if(m.type==="draw"){
-  const w=Math.abs(dx),h=Math.abs(dy);if(w>.014&&h>.014){draft={x:Math.min(p.x,m.point.x),y:Math.min(p.y,m.point.y),w,h};m.changed=true}else return;
+  const w=Math.abs(dx),h=Math.abs(dy),screenX=w*m.bounds.width,screenY=h*m.bounds.height;
+  if(screenX<9)return;
+  if(screenY<=Math.max(8,screenX*.14)){
+   const left=Math.max(0,Math.min(p.x,m.point.x)-5/m.bounds.width),right=Math.min(1,Math.max(p.x,m.point.x)+5/m.bounds.width);
+   const y=(p.y+m.point.y)/2,band=Math.min(.38,60/m.bounds.height),top=minmax(y-band*.56,0,1-band);
+   draft={x:left,y:top,w:right-left,h:band};
+  }else if(screenY>=8){draft={x:Math.min(p.x,m.point.x),y:Math.min(p.y,m.point.y),w,h}}
+  else return;
+  m.changed=true;
  }else{
   const east=m.type.includes("e"),south=m.type.includes("s"),left=east?b.x:minmax(b.x+dx,0,b.x+b.w-.035),top=south?b.y:minmax(b.y+dy,0,b.y+b.h-.035);
   const right=east?minmax(b.x+b.w+dx,b.x+.035,1):b.x+b.w,bottom=south?minmax(b.y+b.h+dy,b.y+.035,1):b.y+b.h;
@@ -88,6 +96,7 @@ function fromMotion(e){
 stage.onpointerdown=e=>{
  if(!image||active||e.button!==0)return;
  if(e.pointerType==="touch"){
+  if(e.isPrimary&&!fingers.size){pinch=null;ignoreTouch=false;}
   fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});stage.setPointerCapture(e.pointerId);
   if(fingers.size>=2){if(!pinch)pinchStart();return}
   if(ignoreTouch)return;
