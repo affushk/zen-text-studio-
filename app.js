@@ -10,7 +10,7 @@ renderTheme();$("theme").onclick=()=>{theme=theme==="dark"?"light":"dark";try{lo
 let image=null,angle=0,zoom=1,region=null,draft=null,origin=null,active=null,request=0,lib=null,previousJoin=null;
 const minmax=(v,l,h)=>Math.min(Math.max(v,l),h);
 const status=(message,err=false)=>{$("status").textContent=message;$("status").classList.toggle("error",err)};
-function resetResult(){for(const id of ["editorPanel","copydock"])$(id).hidden=true;document.body.classList.remove("has-result");$("output").value="";previousJoin=null;$("undo").hidden=true}
+function resetResult(){forgetReview();for(const id of ["editorPanel","copydock"])$(id).hidden=true;document.body.classList.remove("has-result");$("output").value="";previousJoin=null;$("undo").hidden=true}
 function reflow(){const e=$("stage");e.style.width=100*zoom+"%";$("zoom").textContent=Math.round(100*zoom)+"%";$("minus").disabled=zoom<=1;$("plus").disabled=zoom>=3}
 function paint(){
  if(!image)return;
@@ -24,7 +24,7 @@ function outputCanvas(){const iw=image.naturalWidth,ih=image.naturalHeight,side=
 }
 function resultView(which){$("textView").hidden=which==="image";$("imageView").hidden=which!=="image";for(const [id,on] of [["textTab",which==="text"],["imageTab",which==="image"]]){$(id).classList.toggle("is-active",on);$(id).setAttribute("aria-pressed",on)}}
 $("textTab").onclick=()=>resultView("text");$("imageTab").onclick=()=>resultView("image");
-function controls(){const busy=active!==null;for(const id of ["replace","rotate","crop","resetCrop","language","lineMode","newImage"] )$(id).disabled=busy;$("extract").disabled=busy||!image||draft!==null;$("working").hidden=!busy}
+function controls(){const busy=active!==null;for(const id of ["replace","rotate","crop","autoCrop","resetCrop","language","lineMode","newImage"] )$(id).disabled=busy;$("extract").disabled=busy||!image||draft!==null;$("working").hidden=!busy}
 async function loadImage(file){
  if(!file||active)return;
  if(!/^image\/(png|jpeg|webp)$/.test(file.type)||file.size>20*1024*1024){status("PNG, JPG ya WebP image select kijiye (20 MB tak).",true);return}
@@ -39,8 +39,11 @@ for(const id of ["choose","replace","newImage"])$(id).onclick=()=>$("file").clic
 const drop=$("drop");drop.ondragover=e=>{e.preventDefault();drop.classList.add("drag")};drop.ondragleave=()=>drop.classList.remove("drag");drop.ondrop=e=>{e.preventDefault();drop.classList.remove("drag");loadImage(e.dataTransfer.files[0])};
 $("sample").onclick=()=>{const c=document.createElement("canvas");c.width=840;c.height=490;const p=c.getContext("2d");p.fillStyle="#f7f1da";p.fillRect(0,0,840,490);p.strokeStyle="#527a66";p.lineWidth=5;p.strokeRect(30,30,780,430);p.fillStyle="#244237";p.textAlign="center";p.font="700 24px sans-serif";p.fillText("ZEN STUDIO   •   SAMPLE POST",420,100);p.font="700 54px Georgia";p.fillText("Make room",420,225);p.fillText("for good ideas.",420,300);p.fillRect(369,352,102,3);p.font="24px sans-serif";p.fillText("Save what inspires you.",420,408);$("language").value="eng";c.toBlob(b=>loadImage(new File([b],"ZEN sample post.png",{type:"image/png"})))};
 function drawSelection(){const d=draft??region,e=$("selection");e.hidden=!d;if(!d)return;for(const [key,v] of Object.entries({left:d.x,top:d.y,width:d.w,height:d.h}))e.style[key]=(100*v)+"%";e.style.boxShadow=draft?"":"none";if(draft)for(const input of nodes("[data-key]"))input.value=Math.round(100*draft[input.dataset.key])}
-function endCrop(){draft=null;origin=null;$("cropPanel").hidden=true;$("stage").classList.remove("cropping");$("crop").setAttribute("aria-pressed","false");drawSelection();controls()}
-$("crop").onclick=()=>{draft=region?{...region}:{x:.12,y:.12,w:.76,h:.76};$("cropPanel").hidden=false;$("stage").classList.add("cropping");$("crop").setAttribute("aria-pressed","true");drawSelection();controls()};
+function cropMessage(t=""){const e=$("cropHint");e.textContent=t;e.hidden=!t}
+function endCrop(){cropMessage();draft=null;origin=null;$("cropPanel").hidden=true;$("stage").classList.remove("cropping");$("crop").setAttribute("aria-pressed","false");drawSelection();controls()}
+function startCrop(box){draft=box;$("cropPanel").hidden=false;$("stage").classList.add("cropping");$("crop").setAttribute("aria-pressed","true");drawSelection();controls()}
+$("crop").onclick=()=>{cropMessage();startCrop(region?{...region}:{x:.12,y:.12,w:.76,h:.76})};
+$("autoCrop").onclick=()=>{const box=reviewTools.suggestion($("preview"));if(!box){cropMessage("Safed text box nahi mila. Manual Crop use kijiye.");return}startCrop(box);cropMessage("Text box suggest hua. Check karke Apply crop dabaiye.")};
 $("cancelCrop").onclick=endCrop;
 $("useCrop").onclick=()=>{region={...draft};endCrop();$("resetCrop").hidden=false;status("Crop applied. Extract text dabaiye.")};
 $("resetCrop").onclick=()=>{region=null;endCrop();$("resetCrop").hidden=true;status("Full image selected.")};
@@ -55,7 +58,41 @@ stage.onpointerup=stage.onpointercancel=()=>{origin=null};
 const engineUrl="https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.min.js";
 function engine(){if(window.Tesseract)return Promise.resolve(window.Tesseract);if(!lib)lib=new Promise((ok,bad)=>{const s=document.createElement("script");s.src=engineUrl;s.integrity="sha384-r1ru3tcf6FhnCFR4B7pIFG+BhFF9LlFtz/P1y4pblWn3AGs9y3lBx5SKLNf4+rED";s.crossOrigin="anonymous";s.onload=()=>window.Tesseract?ok(window.Tesseract):bad(Error("OCR script unavailable"));s.onerror=()=>{s.remove();bad(Error("OCR script unavailable"))};document.head.append(s)}).catch(e=>{lib=null;throw e});return lib}
 function count(){const s=$("output").value.trim();$("count").textContent=(s?s.split(/\s+/u).length:0)+" words";for(const id of ["copy","download","join"])$(id).disabled=!s}
-$("output").addEventListener("input",count);
+let reviewLines=[],reviewSource=null,reviewActive=null,verified=new Set();
+const lineKey=s=>s.replace(/\s+/gu," ").trim();
+function forgetReview(){reviewLines=[];reviewSource=null;verified=new Set();reviewActive=null;$("amountReview").hidden=true;$("amountEdit").hidden=true}
+function refreshReview(){
+ const field=$("output"), buttonBox=$("amountButtons"), entries=reviewTools.amounts(field.value);
+ buttonBox.replaceChildren(); $("amountEdit").hidden=true;reviewActive=null;
+ $("amountReview").hidden=!entries.length||!reviewSource;
+ if($("amountReview").hidden)return;
+ for(const m of entries){
+  const index=m.index,value=m[0],start=field.value.lastIndexOf("\n",Math.max(0,index-1))+1,end=field.value.indexOf("\n",index);
+  const ln=field.value.slice(start,end<0?undefined:end);const key=String(index)+":"+value;
+  const button=document.createElement("button");button.type="button";button.textContent=(verified.has(key)?"✓ ":"Check ")+value;button.setAttribute("aria-pressed","false");
+  button.onclick=()=>{
+   for(const b of buttonBox.children)b.setAttribute("aria-pressed","false");button.setAttribute("aria-pressed","true");
+   reviewActive={index,value};const exact=reviewLines.filter(line=>lineKey(line.text??"")===lineKey(ln));
+   const partial=reviewLines.filter(line=>lineKey(line.text??"").includes(lineKey(value)));
+   const row=exact.length===1?exact[0]:partial.length===1?partial[0]:null,bounds=row?.bbox;
+   const raw=reviewSource,c=$("amountZoom");
+   const pad=bounds?Math.max(8,Math.round((bounds.y1-bounds.y0)*.55)):0,x=bounds?Math.max(0,bounds.x0-pad):0,y=bounds?Math.max(0,bounds.y0-pad):0;
+   const w=bounds?Math.min(raw.width-x,bounds.x1+pad-x):raw.width,h=bounds?Math.min(raw.height-y,bounds.y1+pad-y):raw.height;
+   c.width=Math.max(1,w);c.height=Math.max(1,h);c.getContext("2d").drawImage(raw,x,y,w,h,0,0,w,h);
+   $("amountValue").value=value;$("amountEdit").hidden=false;
+  };
+  buttonBox.append(button);
+ }
+}
+$("cancelAmount").onclick=refreshReview;
+$("applyAmount").onclick=()=>{
+ const a=reviewActive, field=$("output"), value=$("amountValue").value.trim();
+ if(!a||!value||field.value.slice(a.index,a.index+a.value.length)!==a.value){refreshReview();return}
+ if(!/^[\p{N}\p{Sc}A-Za-z\s.,/-]+$/u.test(value)||!/\p{N}/u.test(value)){status("Amount check: number likhiye.",true);return}
+ if(a.value!==value){field.setRangeText(value,a.index,a.index+a.value.length,"preserve");verified.clear()}
+ verified.add(String(a.index)+":"+value);count();refreshReview();status(a.value===value?"Amount confirmed.":"Amount updated as you entered it.");
+};
+$("output").addEventListener("input",()=>{verified.clear();count();refreshReview()});
 function timed(p,t){return new Promise((ok,bad)=>{const i=setTimeout(()=>bad(Error("timeout")),t);Promise.resolve(p).then(x=>{clearTimeout(i);ok(x)},e=>{clearTimeout(i);bad(e)})})}
 $("extract").onclick=async()=>{
  if(!image||active||draft)return;
@@ -69,17 +106,17 @@ $("extract").onclick=async()=>{
  if(active!==job){job.worker.terminate();return}
  await job.worker.setParameters({tessedit_pageseg_mode:forcedLine?"6":"3",preserve_interword_spaces:"0"});
  const c=outputCanvas();
- const {data}=await timed(job.worker.recognize(c),90000);if(active!==job)return;
+ const {data}=await timed(job.worker.recognize(c,{}, {blocks:true,text:true}),90000);if(active!==job)return;
  const output=$("output"),value=data.text.replace(/\f/g,"").trim();output.value=value;output.dir=["urd","ara"].includes(lang)?"rtl":"auto";previousJoin=null;$("undo").hidden=true;
- const compare=$("comparison");compare.width=c.width;compare.height=c.height;compare.getContext("2d").drawImage(c,0,0);$("editorPanel").hidden=false;$("copydock").hidden=!value;document.body.classList.toggle("has-result",Boolean(value));resultView("text");count();
- status(value?(data.confidence>=75?"Text ready. Copy se pehle spelling check kar lijiye.":"Text ready, lekin image se kuch words galat aaye ho sakte hain. Compare kijiye."):"Text nahi mila. Crop ya language badal ke try kijiye.",!value);
+ const compare=$("comparison");compare.width=c.width;compare.height=c.height;compare.getContext("2d").drawImage(c,0,0);$("editorPanel").hidden=false;$("copydock").hidden=!value;document.body.classList.toggle("has-result",Boolean(value));resultView("text");count();reviewSource=c;reviewLines=reviewTools.lines(data.blocks);verified.clear();refreshReview();
+ status(value?(data.confidence>=75?"Text ready. Copy se pehle spelling aur numbers check kar lijiye.":"Text ready, lekin image se kuch words galat aaye ho sakte hain. Compare kijiye."):"Text nahi mila. Crop ya language badal ke try kijiye.",!value);
  if(value&&matchMedia("(max-width: 690px)").matches)$("editorPanel").scrollIntoView({block:"start"});
  }catch(e){if(active===job){console.warn("OCR failed:",e.message);status("OCR complete nahi hua. Internet check karke retry kijiye, ya chhota crop try kijiye.",true)}}
  finally{if(job.worker)await job.worker.terminate().catch(()=>{});if(active===job){active=null;controls()}}
 };
 $("cancel").onclick=()=>{const j=active;if(!j)return;active=null;if(j.worker)j.worker.terminate().catch(()=>{});controls();status("Stopped. Aap dobara Extract text chala sakte hain.")};
-$("join").onclick=()=>{const e=$("output"),s=e.value.replace(/\s*\n\s*/gu," ");if(s===e.value)return;previousJoin=e.value;e.value=s;$("undo").hidden=false;count()};
-$("undo").onclick=()=>{if(previousJoin!==null)$("output").value=previousJoin;previousJoin=null;$("undo").hidden=true;count()};
+$("join").onclick=()=>{const e=$("output"),s=e.value.replace(/\s*\n\s*/gu," ");if(s===e.value)return;previousJoin=e.value;e.value=s;$("undo").hidden=false;verified.clear();count();refreshReview()};
+$("undo").onclick=()=>{if(previousJoin!==null)$("output").value=previousJoin;previousJoin=null;$("undo").hidden=true;verified.clear();count();refreshReview()};
 let clipboardTimer;
 $("copy").onclick=async()=>{const field=$("output");if(!field.value.trim())return;
  try{await navigator.clipboard.writeText(field.value)}catch{resultView("text");field.focus();field.select();field.setSelectionRange(0,field.value.length);if(!document.execCommand("copy")){status("Text select kar diya hai. Phone ke Copy option se copy kijiye.");return}}

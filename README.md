@@ -4,3 +4,6 @@ A static mobile OCR tool by ZEN CREATIVITY (@zencreativity27). All image process
 Run locally: `python3 -m http.server 8000`. For GitHub Pages, after these files are in the repository, open **Settings → Pages → Deploy from a branch → main → /(root) → Save**. Find the verified live link under Settings → Pages after the deployment succeeds. The source repository URL is not the website URL.
 
 English includes Roman Hinglish; choose Hindi + English for mixed Devanagari and Latin text. Select the script manually for Gujarati, Urdu, Arabic, Marathi, Bengali, or Punjabi (Gurmukhi). Check OCR for mistakes before sharing. Sample artwork is synthetic. Tesseract.js and its language models are separately licensed, linked from the OCR dependency's repository.
+
+## Test branch: amount review and suggested crop
+Auto Crop looks for white text labels, not all sources of text. Preview and confirm the region before extracting. Check amount displays the recognized value and the original line when OCR can match one, or the selected image otherwise. Confirm amount is a manual edit; no OCR amount is silently changed.
