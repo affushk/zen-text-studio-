@@ -1,1 +1,6 @@
-# zen-text-studio-
+# ZEN Text Studio
+A static mobile OCR tool by ZEN CREATIVITY (@zencreativity27). All image processing and recognition run in your browser. Pinned Tesseract.js scripts/model downloads need an internet connection when not cached. No account, upload endpoint, or API key.
+ 
+Run locally: `python3 -m http.server 8000`. For GitHub Pages, after these files are in the repository, open **Settings → Pages → Deploy from a branch → main → /(root) → Save**. Find the verified live link under Settings → Pages after the deployment succeeds. The source repository URL is not the website URL.
+
+English includes Roman Hinglish; choose Hindi + English for mixed Devanagari and Latin text. Select the script manually for Gujarati, Urdu, Arabic, Marathi, Bengali, or Punjabi (Gurmukhi). Check OCR for mistakes before sharing. Sample artwork is synthetic. Tesseract.js and its language models are separately licensed, linked from the OCR dependency's repository.
