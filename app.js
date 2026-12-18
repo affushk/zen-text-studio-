@@ -162,9 +162,9 @@ $("extract").onclick=async()=>{
    if(active!==job)return;
    $("languageHint").textContent=refined?("Auto: "+choice.label+(choice.uncertain?" · unsure, manual language try kar sakte hain.":" · change in dropdown if needed.")):"Auto: first pass only · manual language try kar sakte hain.";
  }
- const output=$("output"),rows=reviewTools.lines(data.blocks),attempt=autoBlessing.apply(c,data.text.replace(/\f/g,"").trim(),rows,lang),value=attempt.text;output.value=value;output.dir=["urd","ara"].includes(lang)?"rtl":"auto";previousJoin=null;$("undo").hidden=true;
+ const output=$("output"),rows=reviewTools.lines(data.blocks),attempt=autoBlessing.apply(c,data.text.replace(/\f/g,"").trim(),rows,lang),emojis=autoEmoji.apply(c,attempt.text,rows),value=emojis.text;output.value=value;output.dir=["urd","ara"].includes(lang)?"rtl":"auto";previousJoin=null;$("undo").hidden=true;
  const compare=$("comparison");compare.width=c.width;compare.height=c.height;compare.getContext("2d").drawImage(c,0,0);$("editorPanel").hidden=false;$("copydock").hidden=!value;document.body.classList.toggle("has-result",Boolean(value));resultView("text");count();reviewSource=c;reviewLines=rows;verified.clear();refreshReview();
- status(attempt.count?"ﷺ detected in the image. Please compare before sharing.":value?(data.confidence>=75?"Text ready. Copy se pehle spelling aur numbers check kar lijiye.":"Text ready, lekin image se kuch words galat aaye ho sakte hain. Compare kijiye."):"Text nahi mila. Crop ya language badal ke try kijiye.",!value);
+ status(emojis.count?"Emoji detected in image. Small or unclear emoji may be missed.":attempt.count?"ﷺ detected in the image. Please compare before sharing.":value?(data.confidence>=75?"Text ready. Copy se pehle spelling aur numbers check kar lijiye.":"Text ready, lekin image se kuch words galat aaye ho sakte hain. Compare kijiye."):"Text nahi mila. Crop ya language badal ke try kijiye.",!value);
  if(value&&matchMedia("(max-width: 690px)").matches)$("editorPanel").scrollIntoView({block:"start"});
  }catch(e){if(active===job){console.warn("OCR failed:",e.message);status("OCR complete nahi hua. Internet check karke retry kijiye, ya chhota crop try kijiye.",true)}}
  finally{if(job.worker)await job.worker.terminate().catch(()=>{});if(active===job){active=null;controls()}}
