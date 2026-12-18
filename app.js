@@ -67,7 +67,7 @@ const stage=$("stage");let motion=null,frame=0,photoZoom=1,panX=0,panY=0,pinch=n
 function resetPhotoZoom(){photoZoom=1;panX=0;panY=0;pinch=null;fingers.clear();ignoreTouch=false;drawZoom()}
 function drawZoom(){
  const view=$("viewport"),x=Math.max(0,(stage.offsetWidth*photoZoom-view.clientWidth)/2),y=Math.max(0,(stage.offsetHeight*photoZoom-view.clientHeight)/2);
- panX=minmax(panX,-x,x);panY=minmax(panY,-y,y);stage.style.transform="translate("+panX+"px,"+panY+"px) scale("+photoZoom+")";
+ panX=minmax(panX,-x,x);panY=minmax(panY,-y,y);stage.style.setProperty("--invzoom",String(1/photoZoom));stage.style.transform="translate("+panX+"px,"+panY+"px) scale("+photoZoom+")";
  $("resetZoom").hidden=photoZoom<1.01;
 }
 $("resetZoom").onclick=resetPhotoZoom;
@@ -227,11 +227,11 @@ async function startReading(){
     if(clean.text.trim()){data=clean;refined=true;}
    }catch(e){if(active===job)console.warn("Second OCR pass unavailable:",e.message)}
    if(active!==job)return;
-   $("languageHint").textContent=refined?("Auto: "+choice.label+(choice.uncertain?" · unsure, manual language try kar sakte hain.":" · change in dropdown if needed.")):"Auto: first pass only · manual language try kar sakte hain.";
+   $("languageHint").textContent=refined?("Auto: "+choice.label+(choice.uncertain?" · unsure, manual language try kar sakte hain.":" · for mixed scripts, check that all lines are present.")):"Auto: first pass only · manual language try kar sakte hain.";
  }
- updateProgress(1);$("guideText").textContent=region?"Box ko move karein ya naya area draw karein.":"Sirf ek hissa chahiye? Photo par drag kijiye.";const output=$("output"),allRows=reviewTools.lines(data.blocks),chosenLine=region?.singleLine?directLineText(data,allRows,c.height):{text:data.text,rows:allRows},rows=chosenLine.rows,attempt=autoBlessing.apply(c,chosenLine.text.replace(/\f/g,"").trim(),rows,lang),emojis=autoEmoji.apply(c,attempt.text,rows),value=emojis.text;output.value=value;output.dir=["urd","ara"].includes(lang)?"rtl":"auto";previousJoin=null;$("undo").hidden=true;
+ updateProgress(1);$("guideText").textContent=region?"Box ko move karein ya naya area draw karein.":"Sirf ek hissa chahiye? Photo par drag kijiye.";const output=$("output"),allRows=reviewTools.lines(data.blocks),chosenLine=region?.singleLine?directLineText(data,allRows,c.height):{text:data.text,rows:allRows},rows=chosenLine.rows,attempt=autoBlessing.apply(c,chosenLine.text.replace(/\f/g,"").trim(),rows,lang),money=currencyRead.apply(c,attempt.text,rows),emojis=autoEmoji.apply(c,money.text,rows),value=emojis.text;output.value=value;output.dir=["urd","ara"].includes(lang)?"rtl":"auto";previousJoin=null;$("undo").hidden=true;
  const compare=$("comparison");compare.width=c.width;compare.height=c.height;compare.getContext("2d").drawImage(c,0,0);$("editorPanel").hidden=false;$("copydock").hidden=!value;document.body.classList.toggle("has-result",Boolean(value));resultView("text");count();reviewSource=c;reviewLines=rows;verified.clear();refreshReview();
- status(emojis.count?"Emoji detected in image. Small or unclear emoji may be missed.":attempt.count?"ﷺ detected in the image. Please compare before sharing.":value?(data.confidence>=75?"Text ready. Copy se pehle spelling aur numbers check kar lijiye.":"Text ready, lekin image se kuch words galat aaye ho sakte hain. Compare kijiye."):"Text nahi mila. Crop ya language badal ke try kijiye.",!value);
+ status(money.count?"₹ detected from image. Please verify digits before copying.":emojis.count?"Emoji detected in image. Small or unclear emoji may be missed.":attempt.count?"ﷺ detected in the image. Please compare before sharing.":value?(data.confidence>=75?"Text ready. Copy se pehle spelling aur numbers check kar lijiye.":"Text ready, lekin image se kuch words galat aaye ho sakte hain. Compare kijiye."):"Text nahi mila. Crop ya language badal ke try kijiye.",!value);
  if(value&&matchMedia("(max-width: 690px)").matches)$("result").scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});if(!value)$("retry").hidden=false;
  }catch(e){if(active===job){console.warn("OCR failed:",e.message);status("Text nahi nikla. Internet check kijiye, ya chhota area select kijiye.",true);$("retry").hidden=false}}
  finally{if(job.worker)await job.worker.terminate().catch(()=>{});if(active===job){active=null;controls()}}
