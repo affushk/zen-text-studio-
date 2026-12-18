@@ -93,6 +93,13 @@ $("applyAmount").onclick=()=>{
  verified.add(String(a.index)+":"+value);count();refreshReview();status(a.value===value?"Amount confirmed.":"Amount updated as you entered it.");
 };
 $("output").addEventListener("input",()=>{verified.clear();count();refreshReview()});
+$("insertBlessing").onpointerdown=e=>{if(document.activeElement===$("output"))e.preventDefault()};
+$("insertBlessing").onclick=()=>{
+ const e=$("output"),i=e.selectionStart,j=e.selectionEnd,left=e.value.slice(0,i),right=e.value.slice(j);
+ const before=left&&!/\s$/u.test(left)?" ":"",after=right&&!/^[\s.,!?:;)]/u.test(right)?" ":"";
+ e.setRangeText(before+"ﷺ"+after,i,j,"end");e.dispatchEvent(new Event("input",{bubbles:true}));e.focus({preventScroll:true});
+ status("ﷺ added at the cursor.");
+};
 function timed(p,t){return new Promise((ok,bad)=>{const i=setTimeout(()=>bad(Error("timeout")),t);Promise.resolve(p).then(x=>{clearTimeout(i);ok(x)},e=>{clearTimeout(i);bad(e)})})}
 $("extract").onclick=async()=>{
  if(!image||active||draft)return;
