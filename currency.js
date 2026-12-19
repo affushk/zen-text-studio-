@@ -5,7 +5,7 @@ const currencyRead=(()=>{
  const templates=currencyTemplates.map(([t,s])=>[t,[...atob(s)].flatMap(c=>Array.from({length:8},(_,i)=>(c.charCodeAt(0)>>(7-i))&1))]);
  const key=s=>String(s).trim().replace(/\s+/gu," ");
  function scan(c,word){
-  const prefix=/^[¥$€£]/u.test(word.text), lead=prefix?word.symbols?.[0]?.bbox:null;
+  const prefix=/^[¥$€£Il|]/u.test(word.text), lead=prefix?word.symbols?.[0]?.bbox:null;
   const a=word.symbols?.[prefix?1:0]?.bbox;if(!a||(prefix&&!lead))return false;
   const h=a.y1-a.y0;if(h<17||h>150)return false;
   const x=Math.max(0,Math.floor(lead?lead.x0-h*.13:a.x0-h*.39)),xr=Math.min(c.width,Math.ceil(a.x1+h*.15)),w=xr-x;
@@ -44,9 +44,9 @@ const currencyRead=(()=>{
    const i=match[0];let line=out[i];
    for(const w of r.words??[]){
     const val=String(w.text??"");
-    if(!/^[¥$€£]?\d[\d,]*(?:\.\d{1,2})?(?:\/-)?$/.test(val)||!(/\/-$/.test(val)||/\b(?:under|price|amount)\b/i.test(raw)))continue;
+    if(!/^[¥$€£Il|]?\d[\d,]*(?:\.\d{1,2})?(?:\/-)?$/.test(val)||!(/\/-$/.test(val)||/\b(?:under|price|amount)\b/i.test(raw)))continue;
     const p=line.indexOf(val);if(p<0||p!==line.lastIndexOf(val)||/[\d₹$€£¥]/u.test(line[p-1]??""))continue;
-    if(!scan(c,w))continue;line=line.slice(0,p)+"₹"+line.slice(p+(/^[¥$€£]/u.test(val)?1:0));count++;
+    if(!scan(c,w))continue;line=line.slice(0,p)+"₹"+line.slice(p+(/^[¥$€£Il|]/u.test(val)?1:0));count++;
    }
    out[i]=line;
   }
